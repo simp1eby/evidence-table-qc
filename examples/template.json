@@ -1,0 +1,11 @@
+{
+  "case_id": "demo-synthetic-only",
+  "note": "演示用字段。正式运行时根据实际工单和输出契约重建。",
+  "totals": {
+    "groups": null,
+    "usable": null,
+    "orphans": null,
+    "conflicts": null,
+    "blank_share": null
+  }
+}

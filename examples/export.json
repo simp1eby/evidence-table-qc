@@ -1,0 +1,139 @@
+{
+  "tables": [
+    {
+      "source": "groups.csv",
+      "path": "readings.csv",
+      "keys": [
+        "panel",
+        "site",
+        "measure"
+      ],
+      "columns": {
+        "panel": "key.panel",
+        "site": "key.site",
+        "measure": "metric",
+        "reading": "value",
+        "unit": "unit",
+        "state": "state",
+        "comparison": "operator",
+        "bound": "limit",
+        "source_ids": "uids",
+        "basis": "rule_ref"
+      },
+      "profile": [
+        "state",
+        "reading",
+        "measure"
+      ],
+      "blank_unless": [
+        {
+          "value": "reading",
+          "state": "state",
+          "allowed": [
+            "valid"
+          ]
+        },
+        {
+          "value": "bound",
+          "state": "state",
+          "allowed": [
+            "censored"
+          ]
+        }
+      ],
+      "domains": {
+        "measure": [
+          "mass",
+          "temp",
+          "status"
+        ]
+      }
+    },
+    {
+      "source": "audit.csv",
+      "path": "unkeyed.tsv",
+      "where": {
+        "action": [
+          "key_review"
+        ]
+      },
+      "columns": {
+        "id": "uid",
+        "source": "source",
+        "row": "record",
+        "field": "field",
+        "original": "raw",
+        "reason": "flags"
+      },
+      "keys": [
+        "id"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "result": [
+        "totals",
+        "groups"
+      ],
+      "fact": [
+        "readings.csv",
+        "rows"
+      ]
+    },
+    {
+      "result": [
+        "totals",
+        "usable"
+      ],
+      "fact": [
+        "readings.csv",
+        "fields",
+        "state",
+        "counts",
+        "valid"
+      ]
+    },
+    {
+      "result": [
+        "totals",
+        "orphans"
+      ],
+      "fact": [
+        "unkeyed.tsv",
+        "rows"
+      ]
+    },
+    {
+      "result": [
+        "totals",
+        "conflicts"
+      ],
+      "fact": [
+        "readings.csv",
+        "fields",
+        "state",
+        "counts",
+        "conflict"
+      ]
+    },
+    {
+      "result": [
+        "totals",
+        "blank_share"
+      ],
+      "fact": [
+        "readings.csv",
+        "fields",
+        "reading",
+        "blank"
+      ],
+      "denominator": [
+        "readings.csv",
+        "rows"
+      ],
+      "places": 4,
+      "rounding": "half_up"
+    }
+  ]
+}

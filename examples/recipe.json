@@ -1,0 +1,86 @@
+{
+  "sources": [
+    {
+      "id": "tableA",
+      "path": "summary.csv",
+      "measures": [
+        {
+          "metric_col": "indicator",
+          "value": "reading",
+          "unit": "unit",
+          "annotation": "qc"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "panel": "panel",
+    "site": "site"
+  },
+  "normalize": {
+    "site": [
+      "upper",
+      "compact",
+      "dashes"
+    ]
+  },
+  "metric_ops": [
+    "casefold"
+  ],
+  "tokens": {
+    "": "missing",
+    "—": "missing",
+    "未测": "not_measured",
+    "ND": "not_detected"
+  },
+  "annotations": {
+    "ok": "pass",
+    "fail": "invalid"
+  },
+  "metrics": {
+    "mass": {
+      "target": "mg",
+      "units": {
+        "g": [
+          "1000"
+        ],
+        "μg": [
+          "0.001"
+        ]
+      },
+      "min": "0",
+      "max": "200",
+      "iqr": {
+        "by": [
+          "panel"
+        ],
+        "min_n": 8
+      },
+      "basis": "example-dictionary.md#mass"
+    },
+    "temp": {
+      "target": "°C",
+      "units": {
+        "K": [
+          "1",
+          "-273.15"
+        ]
+      },
+      "min": "-10",
+      "max": "60",
+      "warn_max": "45",
+      "tolerance": "0.05",
+      "mixed": "keep_valid",
+      "basis": "example-dictionary.md#temp"
+    },
+    "status": {
+      "kind": "category",
+      "target": "",
+      "codes": {
+        "0": "off",
+        "1": "on"
+      },
+      "basis": "example-dictionary.md#status"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "tables": [
+    {
+      "path": "clean.csv",
+      "columns": ["uid","key","metric","value","target","flags","source","record","field","group"],
+      "keys": ["key","metric"], "unique": true, "counts": ["target"], "group_by": ["metric"]
+    },
+    {
+      "path": "audit.csv",
+      "keys": ["uid"], "unique": true, "counts": ["state","action","reason"],
+      "numeric": ["factor","limit","candidate"], "group_by": ["metric"]
+    },
+    {
+      "path": "held.csv",
+      "keys": ["uid"], "unique": true, "counts": ["action","reason"]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "total": {
+    "cells": 30,
+    "kept": 13,
+    "other": 17,
+    "missing_count": 2,
+    "missing_denominator": 30,
+    "missing_fraction": 0.06666667,
+    "distinct_groups": 25,
+    "conflict_groups": 1,
+    "states": {
+      "censored": 1,
+      "invalid": 3,
+      "missing": 2,
+      "not_detected": 1,
+      "not_measured": 1,
+      "review": 4,
+      "valid": 18
+    },
+    "actions": {
+      "conflict": 2,
+      "duplicate": 1,
+      "exclude": 12,
+      "keep": 13,
+      "key_review": 1,
+      "within_tolerance": 1
+    },
+    "flags": {
+      "converted": 5,
+      "embedded_unit": 1,
+      "iqr_review": 2,
+      "metric_recode": 1,
+      "missing_key:site": 1,
+      "mixed_states": 1,
+      "normalized_key": 1,
+      "repeated_key": 8,
+      "soft_range": 1,
+      "true_zero": 4
+    },
+    "kept_true_zero": 3
+  },
+  "metrics": {
+    "mass": {
+      "cells": 20,
+      "kept": 8,
+      "other": 12,
+      "missing_count": 1,
+      "missing_denominator": 20,
+      "missing_fraction": 0.05,
+      "distinct_groups": 17,
+      "conflict_groups": 1,
+      "states": {
+        "censored": 1,
+        "invalid": 2,
+        "missing": 1,
+        "not_detected": 1,
+        "not_measured": 1,
+        "review": 2,
+        "valid": 12
+      },
+      "actions": {
+        "conflict": 2,
+        "duplicate": 1,
+        "exclude": 8,
+        "keep": 8,
+        "key_review": 1
+      },
+      "flags": {
+        "converted": 4,
+        "embedded_unit": 1,
+        "iqr_review": 2,
+        "metric_recode": 1,
+        "missing_key:site": 1,
+        "normalized_key": 1,
+        "repeated_key": 4,
+        "true_zero": 2
+      },
+      "kept_true_zero": 1
+    },
+    "status": {
+      "cells": 2,
+      "kept": 1,
+      "other": 1,
+      "missing_count": 0,
+      "missing_denominator": 2,
+      "missing_fraction": 0.0,
+      "distinct_groups": 2,
+      "conflict_groups": 0,
+      "states": {
+        "review": 1,
+        "valid": 1
+      },
+      "actions": {
+        "exclude": 1,
+        "keep": 1
+      },
+      "flags": {},
+      "kept_true_zero": 0
+    },
+    "temp": {
+      "cells": 8,
+      "kept": 4,
+      "other": 4,
+      "missing_count": 1,
+      "missing_denominator": 8,
+      "missing_fraction": 0.125,
+      "distinct_groups": 6,
+      "conflict_groups": 0,
+      "states": {
+        "invalid": 1,
+        "missing": 1,
+        "review": 1,
+        "valid": 5
+      },
+      "actions": {
+        "exclude": 3,
+        "keep": 4,
+        "within_tolerance": 1
+      },
+      "flags": {
+        "converted": 1,
+        "mixed_states": 1,
+        "repeated_key": 4,
+        "soft_range": 1,
+        "true_zero": 2
+      },
+      "kept_true_zero": 2
+    }
+  }
+}
