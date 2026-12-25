@@ -1,0 +1,5 @@
+row_id	lot	stat	measure	reading	scale
+L01	a01	mean	thickness	50	μm
+L02	A03	mean	thickness	32	μm
+L03	A05	mean	thickness	<0.005	mm
+L04	A06	mean	void	0	%

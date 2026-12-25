@@ -1,0 +1,12 @@
+{
+  "case_id": "synthetic-panels",
+  "summary": {
+    "entities": null,
+    "sd_rows": null,
+    "mean_thickness_conflicts": null,
+    "wide_missing_lot": null,
+    "supplement_duplicates": null,
+    "thickness_usable": null,
+    "void_true_zero": null
+  }
+}

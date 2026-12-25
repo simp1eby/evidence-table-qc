@@ -2,9 +2,34 @@
 
 把原表、数据字典和工单转换为三份可相互核对的记录。原始单元保留原文和判定理由，按键合并的表保留没有有效点值的组，最终报告直接反读交付文件生成数字。
 
-**适用范围**　从科研附表、汇总统计和转录记录整理可复查的长表。适合排查编码、数值格式、异常、单位、重复和统计口径问题。数据不离开运行机器。仅用 Python 3.9+ 标准库，无在线服务和额外依赖。版本 2.0，2026-12-25。
+**适用范围**　从科研附表、汇总统计和转录记录整理可复查的长表。适合排查编码、数值格式、异常、单位、重复和统计口径问题。数据不离开运行机器。仅用 Python 3.9+ 标准库，无在线服务和额外依赖。版本 3.0，2026-12-25。
 
-## 本地复现
+## 从两张原表得到四份可核对的文件
+
+就从这个例子开始。[合成工单和字典](examples/panels/README.md) 描述同一报告的宽表和长表。工单要求保留原行、区分均值与标准差、识别重复与冲突，并逐指标汇报。将源码下载解压，在本目录运行以下命令。
+
+```sh
+set -eu
+W=$(mktemp -d)
+E=examples/panels
+python3 -B scripts/execute.py --input "$E" --config "$E" --work "$W/run" --out "$W/out" --template
+cat "$W/out/matrix.csv"
+cat "$W/out/quality.csv"
+cat "$W/run/draft.json"
+```
+
+| 成品 | 每行代表什么 | 核对依据 |
+|---|---|---|
+| review.csv | 一条主表记录 | 6 行，保持原序、原文附注和原始单位 |
+| supplement.csv | 一个附表单元 | 4 行，有重复引用、候选值、判定与依据 |
+| matrix.csv | 一组批号和统计量 | 7 行，均值与标准差分开，全空实体保留 |
+| quality.csv | 一项指标 | 2 行，原始单元、分组、保留点值分别计数 |
+
+**先看 A03 和 A04。** A03 有 31 和 32 μm 两个候选，成品留空并标为冲突。A04 两个指标均有格子但都为空，仍占一行。A05 的厚度只能写成低于 5 μm，孔隙率从未报告。A06 的孔隙率是真零。单用一个空值标签会丢掉这些差别。
+
+运行记录保存在工作目录。execution.json 记录脚本摘要、Python 版本、输入、进度和产物，facts.json 是成品复算值，draft.json 仅回填绑定的七个数字。交付给用户前，按实际工单补齐最终报告。第二次复算与逐步操作见[分步演示](examples/panels/README.md)。维护者可查看[前一版本](https://github.com/simp1eby/evidence-table-qc/tree/98de5a2be125c486bbc4ea518519e2bdc0c715f9)。
+
+## 单表的分步复现
 
 在本目录运行。示例所有数据均为合成材料，规则见 [示例工单](examples/example-dictionary.md)。本示例创建临时目录，无须账户或网络。
 
@@ -40,6 +65,7 @@ echo "$W"
 python3 -B -m unittest discover -s tests -v
 python3 -B tests/comparison.py
 python3 -B tests/stress.py
+python3 -B tests/timing.py
 ```
 
 脚本不替人判断论文原意。缺少字典或出现冲突时保留证据并明确标注。默认不改写输入表，不用群体均值补空，不把汇总行视为个体样本。简单 XLSX 读原始标量，不计算公式或猜测日期格式。较大的数据集需另做分块和跨块核对。更多测量细节见 [方法与效果](SUBMISSION.md)。

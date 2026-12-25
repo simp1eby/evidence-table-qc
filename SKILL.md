@@ -42,7 +42,28 @@ seed 只写一次临时检查点。没有 case.json 时跳过 seed 和 contract�
 - 缺失、未测、未检出、低于检测限、真零和无效值逐项分开。汇总表不得插补、删去真实极值或推断总体。符号和检测限独立保存。单一来源不能把数值、单位、统计量拼成新的实验事实。
 - 工单若要求整行选优、指定优先版本、特殊取整、一列内多种统计量或非线性换算，写可重跑的短适配脚本并加断言。保留原行标识和原始值。不要把复杂工单硬套进默认规则。
 
-## 执行、查错和回查
+## 快速完成有明确列约定的任务
+
+先读实际表与工单，再从 [双表工单](examples/panels/README.md)、[规则](examples/panels/recipe.json) 和 [交付计划](examples/panels/plan.json) 中只借用需要的结构。每个交付文件先写出“一行代表什么”，再按以下规则选 source。为报告保留分子、分母、单位、证据位置。
+
+| 一行对应 | 选用 source | 字段和陷阱 |
+|---|---|---|
+| 原表一条记录 | records，加 source_id | input.原列名 保留定位和附注，m1.kept 为第一个测量列最终选用值，m1.value 仍可能是冲突候选 |
+| 原始单元 | cells，加 source_id | cell.raw、cell.action、cell.kept、cell.reason、cell.uid，可加 input.论文行号 |
+| 一个完整键与指标 | groups.csv | 包含无点值组，value 与 limit 分列 |
+| 一个完整键，指标横排 | matrix，加 metrics 别名映射 | key.维度 与 别名.value、别名.state、别名.uids，区分 not_observed 和 missing |
+| 一个指标的质量指标 | quality | 交付所需计数。source_cells、groups、kept 是三种不同基数，by 设为交付指标列可逐项绑定报告 |
+
+若能直接生成最终 CSV 或 TSV，在工作区 cfg 目录准备 recipe.json 和 plan.json。有明确数值路径时再准备 template.json。下列命令完成清洗、交付、重新读取、数字核对和记录版本，无模板则去掉 --template。stage1 必须是新路径。文件重名时不会覆盖。
+
+```sh
+python3 -B "$S/scripts/execute.py" --input /input --config cfg --work stage1 --out /app/output --template
+cat stage1/execution.json
+```
+
+此时下文的 r1 指 stage1/evidence，export.json 指 stage1/plan.json。不要再次写同一批表。检查 facts.json 并完成最终 result.json，保留证据与异常说明。若暂时不能确定交付格式，先走以下分步路径。
+
+## 分步执行与回查
 
 ```sh
 python3 -B "$S/scripts/flow.py" run --input /input --recipe recipe.json --out r1
@@ -66,6 +87,6 @@ run 会保存原始快照、逐格重放验证、核对分区和哈希。若规�
 遵循 [交付与复核](references/delivery.md)。按契约任选路径，不把内部文件全复制到最终目录。
 
 1. 长表、分流表或可直接映射的 CSV/TSV。参照 [列映射与数字绑定](examples/export.json) 写本次 export.json。执行 `python3 -B "$S/scripts/deliver.py" --run r1 --root /app/output --plan export.json --write --facts facts.json`。输出已存在时去掉 --write 即只复核。若有结果模板，可加 `--template template.json --draft draft.json` 自动回填已绑定的空数字字段。结果草稿仍须补全工单要求的其他内容。
-2. 需要自定义宽表、保留每条源行、跨列逻辑或其他文件。按契约编写适配器，反读成品并断言，不要省略空行、缺失状态或来源映射。按 [复算示例](examples/recount.json) 编写 plan.json，执行 `python3 -B "$S/scripts/recount.py" --root /app/output --plan plan.json --out check.json`。
+2. 需要整行择优、特殊排序、复杂跨列逻辑或其他格式。按契约编写适配器，反读成品并断言，不要省略空行、缺失状态或来源映射。按 [复算示例](examples/recount.json) 编写 plan.json，执行 `python3 -B "$S/scripts/recount.py" --root /app/output --plan plan.json --out check.json`。
 
 最终写入 /app/output/result.json，逐项核查源文件、计算口径、证据路径、异常、局限和实际完成状态。用 deliver.py 时再带 `--result /app/output/result.json --facts final-check.json` 复核，去掉 --write 和模板参数。执行 `python3 -B "$S/scripts/flow.py" contract`。它只做常用结构检查，仍须人工对齐文字约束，检查实际文件可打开、没有临时字段或失效路径。按要求交付脚本、规则、版本和命令。遇缺件或运行失败，给出可复核的部分和对应限制。

@@ -1,0 +1,7 @@
+row_id,lot,stat,thickness,unit,void,scale,note
+W01,Ａ01,mean,0.050,mm,0.12,ratio,"原件, 表 1"
+W02,A01,sd,4,μm,1.2,%,离散度
+W03,A02,mean,−777.0,μm,ND,%,待核
+W04,A03,mean,31,μm,101,%,超出上限
+W05,,mean,40,μm,8,%,批号缺失
+W06,A04,mean,,μm,,%,全空

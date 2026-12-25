@@ -1,0 +1,265 @@
+{
+  "tables": [
+    {
+      "source": "records",
+      "source_id": "W",
+      "path": "review.csv",
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "input.row_id",
+        "lot": "input.lot",
+        "lot_norm": "key.lot",
+        "stat": "key.stat",
+        "note": "input.note",
+        "t_raw": "input.thickness",
+        "t_original_unit": "input.unit",
+        "t_um": "m1.kept",
+        "t_state": "m1.state",
+        "t_action": "m1.action",
+        "p_raw": "input.void",
+        "p_original_unit": "input.scale",
+        "p_pct": "m2.kept",
+        "p_state": "m2.state",
+        "p_action": "m2.action"
+      },
+      "profile": [
+        "lot_norm",
+        "t_action",
+        "p_action"
+      ],
+      "blank_unless": [
+        {
+          "value": "t_um",
+          "state": "t_action",
+          "allowed": [
+            "keep"
+          ]
+        },
+        {
+          "value": "p_pct",
+          "state": "p_action",
+          "allowed": [
+            "keep"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "cells",
+      "source_id": "L",
+      "path": "supplement.csv",
+      "keys": [
+        "uid"
+      ],
+      "columns": {
+        "id": "input.row_id",
+        "uid": "cell.uid",
+        "lot": "key.lot",
+        "stat": "key.stat",
+        "indicator": "cell.metric",
+        "raw": "cell.raw",
+        "unit": "cell.raw_unit",
+        "target": "cell.target",
+        "candidate": "cell.candidate",
+        "approved": "cell.kept",
+        "bound": "cell.limit",
+        "op": "cell.operator",
+        "state": "cell.state",
+        "action": "cell.action",
+        "parent": "cell.duplicate_of",
+        "group_state": "cell.group_state",
+        "basis": "cell.rule_ref"
+      },
+      "profile": [
+        "state",
+        "action",
+        "approved"
+      ],
+      "blank_unless": [
+        {
+          "value": "approved",
+          "state": "action",
+          "allowed": [
+            "keep"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "matrix",
+      "path": "matrix.csv",
+      "metrics": {
+        "thickness": "t",
+        "void": "p"
+      },
+      "keys": [
+        "lot",
+        "stat"
+      ],
+      "columns": {
+        "lot": "key.lot",
+        "stat": "key.stat",
+        "t_um": "t.value",
+        "t_state": "t.state",
+        "t_op": "t.operator",
+        "t_limit": "t.limit",
+        "t_sources": "t.uids",
+        "p_pct": "p.value",
+        "p_state": "p.state",
+        "p_sources": "p.uids"
+      },
+      "profile": [
+        "t_state",
+        "p_state",
+        "t_um",
+        "p_pct"
+      ],
+      "by": "stat",
+      "blank_unless": [
+        {
+          "value": "t_um",
+          "state": "t_state",
+          "allowed": [
+            "valid"
+          ]
+        },
+        {
+          "value": "t_limit",
+          "state": "t_state",
+          "allowed": [
+            "censored"
+          ]
+        },
+        {
+          "value": "p_pct",
+          "state": "p_state",
+          "allowed": [
+            "valid"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "quality",
+      "path": "quality.csv",
+      "columns": {
+        "metric": "metric",
+        "source_cells": "source_cells",
+        "missing": "missing",
+        "not_detected": "not_detected",
+        "censored": "censored",
+        "invalid": "invalid",
+        "converted": "converted",
+        "unkeyed": "unkeyed",
+        "groups": "groups",
+        "repeated_groups": "repeated_groups",
+        "excess_cells": "excess_cells",
+        "conflict_groups": "conflict_groups",
+        "no_point_groups": "no_point_groups",
+        "kept": "kept",
+        "kept_zeros": "kept_zeros",
+        "rule_ref": "rule_ref"
+      },
+      "keys": [
+        "metric"
+      ],
+      "by": "metric"
+    }
+  ],
+  "claims": [
+    {
+      "result": [
+        "summary",
+        "entities"
+      ],
+      "fact": [
+        "matrix.csv",
+        "rows"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "sd_rows"
+      ],
+      "fact": [
+        "matrix.csv",
+        "by",
+        "stat",
+        "sd",
+        "rows"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "mean_thickness_conflicts"
+      ],
+      "fact": [
+        "matrix.csv",
+        "by",
+        "stat",
+        "mean",
+        "fields",
+        "t_state",
+        "counts",
+        "conflict"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "wide_missing_lot"
+      ],
+      "fact": [
+        "review.csv",
+        "fields",
+        "lot_norm",
+        "blank"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "supplement_duplicates"
+      ],
+      "fact": [
+        "supplement.csv",
+        "fields",
+        "action",
+        "counts",
+        "duplicate"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "thickness_usable"
+      ],
+      "fact": [
+        "quality.csv",
+        "by",
+        "metric",
+        "thickness",
+        "counts",
+        "kept"
+      ]
+    },
+    {
+      "result": [
+        "summary",
+        "void_true_zero"
+      ],
+      "fact": [
+        "quality.csv",
+        "by",
+        "metric",
+        "void",
+        "counts",
+        "kept_zeros"
+      ]
+    }
+  ]
+}

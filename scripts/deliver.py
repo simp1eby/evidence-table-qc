@@ -5,10 +5,11 @@ from pathlib import Path
 import csv
 import io
 from intake import decode, load_json, put, sha, read_table
-from flow import verify, check, csv_rows
+from flow import verify, check
 from rules import dec
+from layout import layout
 
-SOURCES={'groups.csv','clean.csv','audit.csv','held.csv','review.csv','near.csv'}
+SOURCES={'groups.csv','clean.csv','audit.csv','held.csv','review.csv','near.csv','cells','records','matrix','quality'}
 
 
 def dig(data, path):
@@ -22,18 +23,19 @@ def projection(work, spec):
     check(view in SOURCES,'Unrecognized source view')
     columns=spec['columns']
     check(isinstance(columns,dict) and columns and all(columns),'Define target columns in order')
-    with (work/view).open(encoding='utf-8',newline='') as inp:
-        fields=csv.DictReader(inp).fieldnames or []
+    fields,observations=layout(work,spec)
     where=spec.get('where',{})
     check(set(columns.values()).union(where)<=set(fields),'Unknown field in '+view)
     check(all(isinstance(x,list) and all(type(v) is str for v in x) for x in where.values()),
           'Filters need arrays of strings')
     maps=spec.get('map',{})
     check(set(maps)<=set(columns),'Unknown mapped output')
-    check(not any(columns[k] in ('value','candidate','limit','parsed','raw') for k in maps),
-          'Map labels only, do not replace measurements')
+    allowed={'state','group_state','action','reason','metric'}
+    check(all(not columns[k].startswith(('key.','input.')) and
+              columns[k].split('.')[-1] in allowed for k in maps),
+          'Map state, action, reason and metric labels only')
     result=[]
-    for r in csv_rows(work/view):
+    for r in observations:
         if not all(r[k] in values for k,values in where.items()):
             continue
         row={}
@@ -92,6 +94,10 @@ def deliver(run, root, plan, write=False, result=None):
         keys=spec.get('keys',[])
         check(set(keys+spec.get('profile',[]))<=set(cols),'Unknown output key/profile field')
         rows=projection(work,spec)
+        by=spec.get('by')
+        check(by is None or isinstance(by,str) and by in cols,'Unknown reporting dimension')
+        if by is not None:
+            check(all(row[by].strip() for row in rows),'Empty reporting dimension: '+by)
         domains=spec.get('domains',{})
         check(isinstance(domains,dict) and set(domains)<=set(spec.get('profile',[])),
               'Domains require profiled fields')
@@ -120,8 +126,22 @@ def deliver(run, root, plan, write=False, result=None):
                 if saved[k]!=expected[k]:
                     raise ValueError(f'{rel} record {logical} field {k}: differs from verified projection')
         actual=[r for i,r in records]
-        report[rel]=dict(rows=len(actual),sha256=sha(path),source=spec['source'],
-                         fields={k:field_facts(actual,k,spec.get('domains',{}).get(k)) for k in spec.get('profile',[])})
+        def measure(part):
+            measured=dict(rows=len(part),fields={
+                k:field_facts(part,k,spec.get('domains',{}).get(k)) for k in spec.get('profile',[])})
+            if spec['source']=='quality' and len(part)==1:
+                measured['counts']={k:int(part[0][k]) for k,origin in spec['columns'].items()
+                                    if origin not in ('metric','rule_ref')}
+            return measured
+        report[rel]=dict(sha256=sha(path),source=spec['source'],**measure(actual))
+        by=spec.get('by')
+        if by is not None:
+            strata={}
+            for row in actual:
+                strata.setdefault(row[by],[]).append(row)
+            report[rel]['by']={by:{label:measure(part) for label,part in sorted(strata.items())}}
+            check(sum(item['rows'] for item in report[rel]['by'][by].values())==len(actual),
+                  'Stratum totals differ from delivered row count')
         for rule in spec.get('blank_unless',[]):
             value,label,allowed=rule['value'],rule['state'],rule['allowed']
             check(value in cols and label in cols and isinstance(allowed,list),'Bad state check')

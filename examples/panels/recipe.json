@@ -1,0 +1,71 @@
+{
+  "keys": {
+    "lot": "lot",
+    "stat": "stat"
+  },
+  "normalize": {
+    "lot": [
+      "upper"
+    ]
+  },
+  "sources": [
+    {
+      "id": "W",
+      "path": "wide.csv",
+      "priority": 1,
+      "measures": [
+        {
+          "metric": "thickness",
+          "value": "thickness",
+          "unit": "unit"
+        },
+        {
+          "metric": "void",
+          "value": "void",
+          "unit": "scale"
+        }
+      ]
+    },
+    {
+      "id": "L",
+      "path": "supplement.tsv",
+      "priority": 2,
+      "measures": [
+        {
+          "metric_col": "measure",
+          "value": "reading",
+          "unit": "scale"
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "thickness": {
+      "target": "μm",
+      "units": {
+        "mm": [
+          "1000"
+        ]
+      },
+      "min": "0",
+      "numeric_tokens": {
+        "-777": "missing"
+      },
+      "basis": "README.md#thickness"
+    },
+    "void": {
+      "target": "%",
+      "units": {
+        "ratio": [
+          "100"
+        ]
+      },
+      "min": "0",
+      "max": "100",
+      "tokens": {
+        "ND": "not_detected"
+      },
+      "basis": "README.md#void"
+    }
+  }
+}
