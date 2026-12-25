@@ -215,7 +215,13 @@ def contract(root, path, seed=False):
     def walk(obj, spec, where):
         if not isinstance(spec, dict):
             return
+        if 'const' in spec and (obj!=spec['const'] or isinstance(obj,bool)!=isinstance(spec['const'],bool)):
+            errors.append(where + ' const')
         if isinstance(obj, dict):
+            if spec.get('additionalProperties') is False and isinstance(spec.get('properties'),dict) and not any(
+                    k in spec for k in ('patternProperties','allOf','oneOf','anyOf','$ref')):
+                for unexpected in sorted(set(obj)-set(spec['properties'])):
+                    errors.append(where + '.' + unexpected + ' unexpected')
             for key in ['required', 'required_fields', 'required_keys', 'required_top_level_keys']:
                 req = spec.get(key, [])
                 if isinstance(req, list):

@@ -86,7 +86,7 @@ def metric_quality(work):
     columns=['metric','rule_ref','source_cells','missing','not_measured','not_detected','censored',
              'interval','plusminus','invalid','review','other_state','valid_candidates','zero_candidates','converted',
              'soft_range','iqr_review','unkeyed','groups','repeated_groups','excess_cells',
-             'conflict_groups','no_point_groups','kept','kept_zeros']
+             'conflict_groups','limit_conflicts','compound_conflicts','mixed_reviews','no_point_groups','kept','kept_zeros']
     audit=defaultdict(list)
     groups=defaultdict(list)
     for r in csv_rows(work/'audit.csv'):
@@ -108,6 +108,9 @@ def metric_quality(work):
             repeated_groups=sum(int(g['members'])>1 for g in points),
             excess_cells=sum(int(g['members'])-1 for g in points),
             conflict_groups=sum(g['state']=='conflict' for g in points),
+            limit_conflicts=sum(g['state']=='limit_conflict' for g in points),
+            compound_conflicts=sum(g['state']=='compound_conflict' for g in points),
+            mixed_reviews=sum(g['state']=='mixed_review' for g in points),
             no_point_groups=sum(g['value']=='' for g in points),kept=len(kept),
             kept_zeros=sum('true_zero' in json.loads(r['flags']) for r in kept))
         check(counts['groups']+counts['excess_cells']+counts['unkeyed']==counts['source_cells'],

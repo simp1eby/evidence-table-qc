@@ -23,7 +23,7 @@ def execute(root,config,work,out,use_template=False):
     check(work!=root and root not in work.parents,'Keep work outside the original materials')
     work.mkdir(parents=True)
     start=time.monotonic()
-    log=dict(status='started',version='4.1',python=platform.python_version(),
+    log=dict(status='started',version='5.0',python=platform.python_version(),
              dependencies='Python standard library',randomness='none',
              scripts={s.name:sha(s) for s in sorted(HERE.glob('*.py'))},
              config={},events=[])

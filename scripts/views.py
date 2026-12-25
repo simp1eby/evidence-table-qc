@@ -26,6 +26,8 @@ def collapse(rows, rule):
     if selected:
         r=selected[0]
         result.update(state='valid',value=r['value'],selected_uid=r['uid'])
+    elif any(r['action']=='limit_conflict' for r in rows):
+        result['state']='limit_conflict'
     elif any(r['action']=='conflict' for r in rows):
         result['state']='conflict'
     elif len(states)==1 and states <= {'interval','plusminus'}:

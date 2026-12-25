@@ -1,0 +1,99 @@
+{
+  "recipe": "recipe.json",
+  "references": [
+    "example-dictionary.md"
+  ],
+  "tables": {
+    "readings.csv": {
+      "source": "groups.csv",
+      "keys": [
+        "panel",
+        "site",
+        "measure"
+      ],
+      "columns": {
+        "panel": "key.panel",
+        "site": "key.site",
+        "measure": "metric",
+        "reading": "value",
+        "unit": "unit",
+        "state": "state",
+        "comparison": "operator",
+        "bound": "limit",
+        "source_ids": "uids",
+        "basis": "rule_ref"
+      }
+    },
+    "unkeyed.tsv": {
+      "source": "audit.csv",
+      "columns": [
+        "uid",
+        "source",
+        "field",
+        "raw_key",
+        "metric",
+        "raw",
+        "raw_unit",
+        "reason",
+        "flags"
+      ],
+      "where": {
+        "action": [
+          "key_review"
+        ]
+      }
+    }
+  },
+  "result": {
+    "status": "partial",
+    "sources": [
+      "summary.csv",
+      "example-dictionary.md"
+    ],
+    "tables": [
+      "readings.csv",
+      "unkeyed.tsv"
+    ],
+    "groups": {
+      "$rows": "readings.csv"
+    },
+    "points": {
+      "$count": [
+        "readings.csv",
+        {
+          "state": "valid"
+        }
+      ]
+    },
+    "unkeyed": {
+      "$rows": "unkeyed.tsv"
+    },
+    "conflicts": {
+      "$count": [
+        "readings.csv",
+        {
+          "state": "conflict"
+        }
+      ]
+    },
+    "no_point_fraction": {
+      "$rate": [
+        "readings.csv",
+        {
+          "reading": ""
+        },
+        {},
+        4,
+        1
+      ]
+    },
+    "quality": {
+      "$qc": [
+        "metrics"
+      ]
+    },
+    "uncertainties": [
+      "Conflicting transcriptions and records without keys require source review. No imputation."
+    ]
+  }
+}

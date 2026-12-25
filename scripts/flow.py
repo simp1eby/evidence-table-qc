@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 from intake import sha, put, save_csv, decode, read_table, load_json, inspect, contract
-from rules import expand, resolve, diagnose, neighbors, compact, dec, registry, clean
+from rules import expand, resolve, diagnose, neighbors, compact, dec, registry, clean, BOUNDS
 
 KEEP = ['uid', 'key', 'metric', 'value', 'target', 'flags', 'source', 'record', 'field', 'group']
 FIELDS = ['uid','source','record','field','raw_key','key','raw_metric','metric','raw','raw_unit','raw_annotation',
@@ -44,6 +44,27 @@ def validate(cfg):
             check(not ('fixed_unit' in m and 'unit' in m), 'Set fixed_unit OR unit')
     check(set(cfg.get('normalize', {})) <= seen and set(cfg.get('fuzzy_fields', [])) <= seen, 'Unknown key dimension')
     for name, spec in cfg['metrics'].items():
+        for flag in ('scale_only','require_limits'):
+            check(type(spec.get(flag,False)) is bool and not (spec.get(flag) and spec.get('kind')=='category'),
+                  'Expected numeric boolean rule: '+flag)
+        placeholders=spec.get('unit_placeholders',[])
+        check(isinstance(placeholders,list) and all(isinstance(v,str) and clean(v) for v in placeholders),
+              'List explicit, nonempty unit placeholders')
+        if 'by_stat' in spec:
+            branch=spec['by_stat']
+            check(spec.get('kind')!='category' and set(branch)=={'key','rules'} and branch['key'] in seen,
+                  'by_stat requires a numeric metric and a dimension of the complete key')
+            check(not any(k in spec for k in BOUNDS) and not spec.get('scale_only'),
+                  'Specify ranges and scale_only inside each statistic rule')
+            check(isinstance(branch['rules'],dict) and branch['rules'],'Define a closed set of statistics')
+            if spec.get('iqr'):
+                check(branch['key'] in spec['iqr']['by'],'Cannot pool statistics for IQR')
+            for label,local in branch['rules'].items():
+                check(label and clean(label)==label and isinstance(local,dict)
+                      and set(local)<=set(BOUNDS)|{'scale_only','compound'},'Invalid statistic rule')
+                metric=dict(spec,**local)
+                del metric['by_stat']
+                validate(dict(cfg,metrics={name:metric}))
         check(spec.get('tie_break','stable') in ('stable','first'),'Unknown tie break')
         kinds = spec.get('compound',[])
         check(isinstance(kinds,list) and all(k in ('plusminus','interval') for k in kinds)
@@ -68,6 +89,7 @@ def validate(cfg):
             check(all(v is not None and str(v) for v in spec['codes'].values()), 'Invalid category')
         else:
             table = registry(spec)
+            check(not set(map(clean,placeholders)).intersection(table),'Placeholder is a registered unit')
             by_unit = {}
             for unit,codes in spec.get('unit_numeric_tokens',{}).items():
                 key=clean(unit)
@@ -143,6 +165,8 @@ def verify(out, verbose=True):
         elif cfg['metrics'][r['metric']].get('kind') != 'category':
             factor, offset = dec(r['factor']), dec(r['offset'])
             check(dec(r['value']) - offset == dec(r['parsed']) * factor, 'Unit roundtrip failed')
+        if r['operator'] and r['limit']:
+            check(dec(r['limit'])-dec(r['offset'])==dec(r['parsed'])*dec(r['factor']),'Bound roundtrip')
         if r['reason']=='documented_compound':
             x,y = map(dec,load_json(r['parsed']))
             f,b = dec(r['factor']),dec(r['offset'])

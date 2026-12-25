@@ -112,6 +112,8 @@ def registry(spec):
     target = clean(spec['target'])
     if mapping.setdefault(target, (D(1), D(0))) != (D(1), D(0)):
         raise ValueError('Target must be identity')
+    if spec.get('scale_only'):
+        return {k:(factor,D(0)) for k,(factor,offset) in mapping.items()}
     return mapping
 
 
@@ -125,11 +127,20 @@ _POWER = re.compile(r'(?<=[0-9０-９])\s*×\s*[1１][0０]([⁺⁻]?[⁰¹²³�
 _EXPONENT = str.maketrans(_SCRIPTS + '⁺⁻', '0123456789+-')
 
 
-def printed_number(raw):
+def printed_number(raw, spec=None):
     if not isinstance(raw, str):
         return raw, False
     text, count = _POWER.subn(lambda m: 'e' + m[1].translate(_EXPONENT), raw)
-    for c in text:
+    # Protect only an exact declared suffix containing a real unit symbol.
+    # Never normalize superscripts on the measured number itself.
+    scan = text.rstrip()
+    spec = spec or {}
+    labels = list(spec.get('units',{})) + [spec.get('target','')]
+    for unit in sorted(labels,key=len,reverse=True):
+        if unit and scan.endswith(unit) and unit[0].isalpha() and any(c in _SCRIPTS for c in unit):
+            scan=scan[:-len(unit)]
+            break
+    for c in scan:
         if not c.isascii() and not ('０' <= c <= '９') and any(k.isdigit() for k in clean(c)):
             raise ValueError('ambiguous_printed_digit')
     return text, bool(count)
@@ -254,7 +265,9 @@ def parse(raw, unit, spec, cfg, annotation=''):
             return stop(meaning, 'annotation:' + tag)
     if spec.get('kind') != 'category':
         try:
-            printed, converted = printed_number(raw)
+            if isinstance(raw,str) and re.search(r'(?<=\d)[\u200b\u200c\u200d\ufeff]+(?=\d)',raw):
+                return stop('review','invisible_digit_separator')
+            printed, converted = printed_number(raw,spec)
         except ValueError:
             return stop('review', 'ambiguous_printed_digit')
         if converted:
@@ -269,6 +282,8 @@ def parse(raw, unit, spec, cfg, annotation=''):
             s = changed
         if s in tokens:
             return stop(tokens[s], 'recoded_token:' + s)
+    if s not in tokens and spec.get('kind')!='category' and u and u in {clean(x) for x in spec.get('unit_placeholders',[])}:
+        return stop('review','unit_placeholder')
     if spec.get('unit_ops') and u:
         changed = canon(u, spec['unit_ops'])
         if not changed:
@@ -350,6 +365,34 @@ def parse(raw, unit, spec, cfg, annotation=''):
     return stop('valid', 'numeric')
 
 
+BOUNDS = ('min','max','gt','lt','warn_min','warn_max')
+
+
+def stat_rule(spec,parts):
+    """Apply a rule only to its declared statistic. Never infer spread from its magnitude."""
+    if not spec or 'by_stat' not in spec:
+        return spec
+    branch=spec['by_stat']
+    override=branch['rules'].get(parts[branch['key']])
+    if override is None:
+        return None
+    # All physical/warning ranges are local to the statistic. In particular,
+    # an absolute temperature bound is not a bound on standard deviation.
+    base={k:v for k,v in spec.items() if k not in BOUNDS and k!='by_stat'}
+    return dict(base,**override)
+
+
+def limit_compatible(points,bounds):
+    """An inequality constrains every admissible point in the same documented observation."""
+    lo,hi=min(points),max(points)
+    for row in bounds:
+        op=row['operator']
+        b=dec(row['limit'])
+        if not {'<':hi<b,'<=':hi<=b,'>':lo>b,'>=':lo>=b}[op]:
+            return False
+    return True
+
+
 def expand(cfg, source, headers, rows):
     keys = source.get('keys', cfg.get('keys'))
     if not keys:
@@ -394,9 +437,13 @@ def expand(cfg, source, headers, rows):
                        field=m['value'], raw_key=compact(raw_parts), key=compact(dict(sorted(parts.items()))),
                        raw_metric=raw_metric, metric=metric, raw=raw, raw_unit=unit, raw_annotation=tag,
                        priority=source.get('priority', 0), group='', action='', duplicate_of='')
-            obs = parse(raw, unit, spec or {'target': ''}, cfg, tag)
-            if spec is None:
-                obs.update(state='review', reason='unknown_metric', value='', candidate='', flags=[],
+            rule = stat_rule(spec,parts)
+            obs = parse(raw, unit, rule or {'target': ''}, cfg, tag)
+            if rule and rule.get('scale_only'):
+                obs['flags'].append('scale_only')
+            if rule is None:
+                obs.update(state='review', target=(spec or {}).get('target',''),
+                           reason='unknown_metric' if spec is None else 'unknown_statistic', value='', candidate='', flags=[],
                            operator='', limit='', factor='', offset='', used_unit='', parsed='')
             obs['flags'].extend(time_errors)
             if missing:
@@ -450,6 +497,13 @@ def resolve(rows, cfg):
             for r in accepted:
                 r['action'] = 'conflict'
             continue
+        if spec.get('require_limits'):
+            bounds=[r for r in members if r['state']=='censored' and r['operator'] and r['limit']]
+            if bounds and not limit_compatible(values,bounds):
+                for r in accepted + bounds:
+                    r['flags'].append('limit_contradiction')
+                    r['action']='limit_conflict'
+                continue
         if len(members) > len(accepted):
             for r in accepted:
                 r['flags'].append('mixed_states')
