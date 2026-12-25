@@ -38,15 +38,24 @@ def save_csv(path, rows, fields):
 def decode(path, encoding=None):
     b = path.read_bytes()
     if encoding:
-        return b.decode(encoding), encoding
-    names = ['utf-8-sig', 'gb18030']
-    if b.startswith((b'\xff\xfe', b'\xfe\xff')):
-        names.insert(0, 'utf-16')
+        names = [encoding]
+    elif b.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+        names = ['utf-32']
+    elif b.startswith((b'\xff\xfe', b'\xfe\xff')):
+        names = ['utf-16']
+    elif b.startswith(b'\xef\xbb\xbf'):
+        names = ['utf-8-sig']
+    else:
+        names = ['utf-8-sig', 'gb18030']
     for name in names:
         try:
-            return b.decode(name), name
+            text = b.decode(name,errors='strict')
         except UnicodeDecodeError:
-            pass
+            continue
+        # Inspect Unicode, not bytes. Ordinary UTF-16 headers contain zero bytes.
+        if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd\ud800-\udfff]',text):
+            raise ValueError('Unsafe decoded character, verify encoding and source bytes')
+        return text, name
     raise ValueError('Specify source encoding, refusing lossy decoding')
 
 

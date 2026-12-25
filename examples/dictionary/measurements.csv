@@ -1,0 +1,19 @@
+paper,site,stat,meas,reading,units
+S1,001,mean,L,1.20,cm
+S1,001,mean,length,12,mm
+S1,001,sd,L,0.1,cm
+S1,002,mean,L,−7.77e2,cm
+S1,003,mean,L,ND,mm
+S1,004,mean,L,≤0.2,cm
+S1,005,mean,T,273.15,K
+S1,006,mean,temperature,331.15,K
+S1,007,mean,T,400,K
+S1,007,mean,R,0.22,fraction
+S1,008,mean,R,1.2,fraction
+S1,009,mean,L,2,km
+S1,010,mean,unknown,2,mg
+S1,,mean,L,1,mm
+S1,011,mean,L,15,mm
+S1,011,mean,L,1.6,cm
+S1,012,mean,R,NA,fraction
+S1,013,mean,L,1.0 × 10^−1,cm

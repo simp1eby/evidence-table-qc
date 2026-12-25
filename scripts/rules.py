@@ -1,5 +1,6 @@
 """Declarative scientific cell normalization. Keep operators, reasons and row identity."""
 import json
+import hashlib
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -134,11 +135,111 @@ def printed_number(raw):
     return text, bool(count)
 
 
+def unit_sentinel(n,u,spec):
+    for name,codes in spec.get('unit_numeric_tokens',{}).items():
+        if clean(name)==u:
+            for code,state in codes.items():
+                if n==dec(code):
+                    return state
+    return None
+
+
+def component_result(s, u, spec, tokens, table, out, stop):
+    """Only work-order authorized pairs. A difference never takes a location offset."""
+    kinds = spec.get('compound', [])
+    if not kinds:
+        return None
+    parts = re.split(r'±|\+/-', s)
+    if len(parts) > 1:
+        kind, fields = 'plusminus', ('center','spread')
+    else:
+        kind, fields = 'interval', ('lower','upper')
+        parts = re.split(r'[–—~至]|\s+(?:-|to)\s+', s)
+        if s.startswith('[') and ']' in s:
+            inner, rest = s[1:].split(']',1)
+            if ';' in inner:
+                parts = inner.split(';')
+            elif ',' not in (spec.get('radix'),spec.get('thousands')):
+                parts = inner.split(',')
+            if len(parts)==2:
+                parts[1] += rest
+    if kind not in kinds or len(parts)==1:
+        return None
+    if len(parts)!=2:
+        return stop('review','compound_shape')
+    values, units = [], []
+    for part in parts:
+        part = part.strip()
+        if part in tokens:
+            return stop('review','compound_token')
+        suffix = ''
+        try:
+            n = number(part,spec)
+        except (InvalidOperation,ValueError):
+            for label in sorted(table,key=len,reverse=True):
+                if not label or label[0].isdigit() or not part.endswith(label):
+                    continue
+                text = part[:-len(label)].strip()
+                if text in tokens:
+                    return stop('review','compound_token')
+                try:
+                    n = number(text,spec)
+                except (InvalidOperation,ValueError):
+                    continue
+                suffix = label
+                break
+            else:
+                return stop('review','compound_part')
+        if any(n == dec(code) for code in spec.get('numeric_tokens',{})):
+            return stop('review','compound_token')
+        values.append(n)
+        units.append(suffix)
+    if units[0] and not (units[1] or u):
+        return stop('review','ambiguous_unit_scope')
+    if any(units):
+        u = u or units[1]
+        if u not in table or any(v and table[v]!=table[u] for v in units):
+            return stop('review','embedded_unit_disagrees')
+        out['flags'].append('embedded_unit')
+    if not u and 'default_unit' in spec:
+        u = clean(spec['default_unit'])
+        out['flags'].append('dictionary_unit')
+    if u not in table:
+        return stop('review','unknown_unit' if u else 'missing_unit')
+    if any(unit_sentinel(v,u,spec) for v in values):
+        return stop('review','compound_unit_token')
+    a,z = values
+    f,b = table[u]
+    out.update(parsed=compact([str(a),str(z)]),factor=str(f),offset=str(b),used_unit=u)
+    if f!=1 or b:
+        out['flags'].append('converted')
+    if (kind=='interval' and a>z) or (kind=='plusminus' and z<0):
+        return stop('invalid','compound_order_or_sign')
+    x,y = a*f+b,z*f+(b if kind=='interval' else D(0))
+    for point in ([x,y] if kind=='interval' else [x]):
+        violation = range_check(point,spec,out)
+        if violation:
+            return stop('invalid',violation)
+    out.update({fields[0]:str(x), fields[1]:str(y)})
+    return stop(kind,'documented_compound')
+
+
+def range_check(x,spec,out):
+    for k, violated in [('min', lambda a: x < a), ('max', lambda a: x > a),
+                        ('gt', lambda a: x <= a), ('lt', lambda a: x >= a)]:
+        if k in spec and violated(dec(spec[k])):
+            return 'physical_' + k
+    if ('warn_min' in spec and x < dec(spec['warn_min'])) or ('warn_max' in spec and x > dec(spec['warn_max'])):
+        if 'soft_range' not in out['flags']:
+            out['flags'].append('soft_range')
+
+
 def parse(raw, unit, spec, cfg, annotation=''):
     """Only accepted point values enter value. Limits and invalid candidates stay separate."""
     s, u, tag = clean(raw), clean(unit), clean(annotation)
     out = dict(state='', reason='', target=spec['target'], value='', operator='', limit='', candidate='',
-               factor='', offset='', used_unit='', flags=[], parsed='')
+               factor='', offset='', used_unit='', flags=[], parsed='',
+               center='', spread='', lower='', upper='')
     def stop(state, reason):
         out.update(state=state, reason=reason)
         return out
@@ -170,6 +271,8 @@ def parse(raw, unit, spec, cfg, annotation=''):
             return stop(tokens[s], 'recoded_token:' + s)
     if spec.get('unit_ops') and u:
         changed = canon(u, spec['unit_ops'])
+        if not changed:
+            return stop('review','unit_erased')
         if changed != u:
             out['flags'].append('unit_recode')
             u = changed
@@ -180,6 +283,9 @@ def parse(raw, unit, spec, cfg, annotation=''):
         out.update(value=str(codes[s]), parsed=s)
         return stop('valid', 'codebook')
     table = registry(spec)
+    paired = component_result(s,u,spec,tokens,table,out,stop)
+    if paired is not None:
+        return paired
     op = re.match(r'^(<=|>=|[<>≤≥])\s*', s)
     if op:
         out['operator'] = QUAL[op[1]]
@@ -191,10 +297,13 @@ def parse(raw, unit, spec, cfg, annotation=''):
         n = number(s, spec)
     except (InvalidOperation, ValueError):
         for suffix in sorted(table, key=len, reverse=True):
-            if not suffix or not s.endswith(suffix):
+            if not suffix or suffix[0].isdigit() or not s.endswith(suffix):
                 continue
             try:
-                n = number(s[:-len(suffix)], spec)
+                text = s[:-len(suffix)].strip()
+                if not op and text and text in tokens:
+                    return stop(tokens[text],'embedded_token:' + text)
+                n = number(text, spec)
             except (InvalidOperation, ValueError):
                 continue
             if u and table.get(u) != table[suffix]:
@@ -218,6 +327,11 @@ def parse(raw, unit, spec, cfg, annotation=''):
     out['used_unit'] = u
     if u not in table:
         return stop('review', 'unknown_unit' if u else 'missing_unit')
+    if not op:
+        state = unit_sentinel(n,u,spec)
+        if state:
+            out['flags'].append('numeric_token')
+            return stop(state,'unit_numeric_token:' + u + ':' + str(n))
     f, b = table[u]
     out.update(factor=str(f), offset=str(b))
     if f != 1 or b:
@@ -227,12 +341,9 @@ def parse(raw, unit, spec, cfg, annotation=''):
         out['limit'] = str(x)
         return stop('censored', 'inequality')
     out['candidate'] = str(x)
-    for k, violated in [('min', lambda a: x < a), ('max', lambda a: x > a),
-                        ('gt', lambda a: x <= a), ('lt', lambda a: x >= a)]:
-        if k in spec and violated(dec(spec[k])):
-            return stop('invalid', 'physical_' + k)
-    if ('warn_min' in spec and x < dec(spec['warn_min'])) or ('warn_max' in spec and x > dec(spec['warn_max'])):
-        out['flags'].append('soft_range')
+    violation = range_check(x,spec,out)
+    if violation:
+        return stop('invalid',violation)
     if x == 0:
         out['flags'].append('true_zero')
     out['value'] = str(x)
@@ -244,6 +355,9 @@ def expand(cfg, source, headers, rows):
     if not keys:
         raise ValueError('Define a complete natural key')
     required = list(keys.values())
+    seen_ids = set()
+    if 'stable_id' in source:
+        required.append(source['stable_id'])
     for k in source['measures']:
         required.extend(k[r] for r in ('value', 'unit', 'metric_col', 'annotation') if r in k)
     absent = set(required) - set(headers)
@@ -252,6 +366,13 @@ def expand(cfg, source, headers, rows):
     if not source['measures']:
         raise ValueError('Define measures')
     for i, record in rows:
+        stable_id = ''
+        if 'stable_id' in source:
+            stable_id = clean(record.get(source['stable_id']))
+            if not stable_id or stable_id in seen_ids:
+                raise ValueError('Blank or duplicate stable identifier at record '+str(i))
+            seen_ids.add(stable_id)
+        fingerprint = hashlib.sha256(compact(sorted(record.items())).encode('utf8')).hexdigest()
         parts, time_errors = {}, []
         for name,col in keys.items():
             try:
@@ -269,6 +390,7 @@ def expand(cfg, source, headers, rows):
             unit = record.get(m['unit']) if 'unit' in m else m.get('fixed_unit', '')
             tag = record.get(m['annotation']) if 'annotation' in m else ''
             row = dict(uid=f"{source['id']}:{i}:{j}", source=source['id'], record=i,
+                       stable_id=stable_id, fingerprint=fingerprint,
                        field=m['value'], raw_key=compact(raw_parts), key=compact(dict(sorted(parts.items()))),
                        raw_metric=raw_metric, metric=metric, raw=raw, raw_unit=unit, raw_annotation=tag,
                        priority=source.get('priority', 0), group='', action='', duplicate_of='')
@@ -288,6 +410,17 @@ def expand(cfg, source, headers, rows):
             elif raw is None:
                 obs['flags'].append('json_null')
             yield dict(row, **obs)
+
+
+def selection_key(r, spec, equivalent=True):
+    base = (dec(r['priority']),r['source'])
+    if spec.get('tie_break') != 'first':
+        # Prefer a declared source identity. Never use the smaller measurement
+        # as a proxy for quality in a tolerance group.
+        base += (r.get('stable_id',''),str(r.get('raw',r['value'])) if equivalent else '',
+                 r.get('fingerprint') or hashlib.sha256(str(r['value']).encode()).hexdigest(),
+                 r.get('field',''))
+    return base + (int(r['record']),r['uid'])
 
 
 def resolve(rows, cfg):
@@ -324,7 +457,7 @@ def resolve(rows, cfg):
                 for r in accepted:
                     r['action'] = 'mixed_review'
                 continue
-        chosen = min(accepted, key=lambda r: (r['priority'], r['source'], r['record'], r['uid']))
+        chosen = min(accepted, key=lambda r: selection_key(r,spec,len(values)==1))
         chosen['action'] = 'keep'
         for r in accepted:
             if r is not chosen:

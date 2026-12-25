@@ -39,6 +39,7 @@
   },
   "metrics": {
     "mass": {
+      "tie_break": "first",
       "target": "mg",
       "units": {
         "g": [
@@ -59,6 +60,7 @@
       "basis": "example-dictionary.md#mass"
     },
     "temp": {
+      "tie_break": "first",
       "target": "°C",
       "units": {
         "K": [

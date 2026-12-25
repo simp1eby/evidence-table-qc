@@ -1,0 +1,6 @@
+参数	目标单位	原始单位	系数	offset	min	max	warn_max	missing	not_detected	numeric_missing	alias	basis
+length	mm	cm	10	0	0	100	95	—	ND	-777	L	D1
+length	mm	mm	1	0	0	100	95	—	ND	-777		D1
+temperature	°C	K	1	-273.15	-30	75	55	NA			T	D2
+ratio	%	fraction	100	0	0	100		NA			R	D3
+mass	mg	g	1000	0	0							D4

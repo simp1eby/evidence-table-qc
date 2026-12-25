@@ -2,22 +2,23 @@
 import json
 from collections import Counter, defaultdict
 from intake import save_csv, put
-from rules import compact, dec
+from rules import compact, dec, selection_key
 
-COLUMNS=['group','key','metric','value','unit','state','operator','limit','selected_uid',
+COLUMNS=['group','key','metric','value','unit','state','operator','limit','center','spread','lower','upper','selected_uid',
          'members','uids','flags','rule_ref']
 REVIEW=['uid','source','record','field','key','metric','raw','raw_unit','raw_annotation',
         'state','reason','action','flags','group','duplicate_of','rule_ref']
 
 
 def collapse(rows, rule):
-    first=rows[0]
+    first=min(rows,key=lambda r:selection_key(r,rule))
     selected=[r for r in rows if r['action']=='keep']
     if len(selected)>1:
         raise ValueError('Nonunique choice: '+first['group'])
     result={k:first[k] for k in ['group','key','metric']}
     result.update({'key.'+k:v for k,v in json.loads(first['key']).items()})
     result.update(value='', unit=first['target'], operator='', limit='', selected_uid='',
+                  center='', spread='', lower='', upper='',
                   members=len(rows),uids=compact([r['uid'] for r in rows]),
                   flags=compact(sorted({f for r in rows for f in json.loads(r['flags'])})),
                   rule_ref=rule.get('basis',''))
@@ -27,6 +28,14 @@ def collapse(rows, rule):
         result.update(state='valid',value=r['value'],selected_uid=r['uid'])
     elif any(r['action']=='conflict' for r in rows):
         result['state']='conflict'
+    elif len(states)==1 and states <= {'interval','plusminus'}:
+        fields=('lower','upper') if first['state']=='interval' else ('center','spread')
+        if not all(r[k] for r in rows for k in fields):
+            result['state']='review'
+        elif len({tuple(dec(r[k]) for k in fields) for r in rows}) == 1:
+            result.update({k:first[k] for k in fields},state=first['state'])
+        else:
+            result['state']='compound_conflict'
     elif states=={'censored'} and all(r['limit'] and r['operator'] for r in rows):
         limits={(r['operator'],dec(r['limit'])) for r in rows}
         if len(limits)==1:

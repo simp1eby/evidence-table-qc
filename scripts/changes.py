@@ -8,7 +8,7 @@ from rules import compact
 
 # Exclude the group ordinal. An earlier unrelated split can renumber later groups.
 FIELDS=('key','metric','state','reason','parsed','used_unit','factor','offset','candidate',
-        'value','target','operator','limit','action','duplicate_of','flags')
+        'value','target','operator','limit','center','spread','lower','upper','action','duplicate_of','flags')
 IDENTITY=('source','record','field','raw_key','raw_metric','raw','raw_unit','raw_annotation')
 
 

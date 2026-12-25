@@ -84,7 +84,7 @@ def matrix(work,spec):
 def metric_quality(work):
     """One metric per row. Source cells, observed keys and kept points have separate denominators."""
     columns=['metric','rule_ref','source_cells','missing','not_measured','not_detected','censored',
-             'invalid','review','other_state','valid_candidates','zero_candidates','converted',
+             'interval','plusminus','invalid','review','other_state','valid_candidates','zero_candidates','converted',
              'soft_range','iqr_review','unkeyed','groups','repeated_groups','excess_cells',
              'conflict_groups','no_point_groups','kept','kept_zeros']
     audit=defaultdict(list)
@@ -100,7 +100,7 @@ def metric_quality(work):
         flags=Counter(flag for r in rows for flag in json.loads(r['flags']))
         kept=[r for r in rows if r['action']=='keep']
         points=groups[name]
-        counts={k:states[k] for k in ('missing','not_measured','not_detected','censored','invalid','review')}
+        counts={k:states[k] for k in ('missing','not_measured','not_detected','censored','interval','plusminus','invalid','review')}
         counts['other_state']=len(rows)-states['valid']-sum(counts.values())
         counts.update(source_cells=len(rows),valid_candidates=states['valid'],zero_candidates=flags['true_zero'],
             converted=flags['converted'],soft_range=flags['soft_range'],iqr_review=flags['iqr_review'],

@@ -11,7 +11,8 @@ from rules import expand, resolve, diagnose, neighbors, compact, dec, registry, 
 KEEP = ['uid', 'key', 'metric', 'value', 'target', 'flags', 'source', 'record', 'field', 'group']
 FIELDS = ['uid','source','record','field','raw_key','key','raw_metric','metric','raw','raw_unit','raw_annotation',
           'priority','group','action','duplicate_of','state','reason','target','value','operator','limit',
-          'candidate','factor','offset','used_unit','flags','parsed']
+          'candidate','factor','offset','used_unit','flags','parsed','stable_id','fingerprint',
+          'center','spread','lower','upper']
 NEAR = ['field','metric','block','left','right','key_a','key_b']
 
 
@@ -30,6 +31,9 @@ def validate(cfg):
     ids = set()
     seen = None
     for s in cfg['sources']:
+        dec(s.get('priority',0))
+        if 'stable_id' in s:
+            check(isinstance(s['stable_id'],str) and s['stable_id'].strip(),'Invalid stable_id column')
         check(isinstance(s['id'], str) and s['id'] and s['id'] not in ids, 'Each source needs a unique string id')
         ids.add(s['id'])
         dims = set(s.get('keys', cfg.get('keys', {})))
@@ -40,6 +44,10 @@ def validate(cfg):
             check(not ('fixed_unit' in m and 'unit' in m), 'Set fixed_unit OR unit')
     check(set(cfg.get('normalize', {})) <= seen and set(cfg.get('fuzzy_fields', [])) <= seen, 'Unknown key dimension')
     for name, spec in cfg['metrics'].items():
+        check(spec.get('tie_break','stable') in ('stable','first'),'Unknown tie break')
+        kinds = spec.get('compound',[])
+        check(isinstance(kinds,list) and all(k in ('plusminus','interval') for k in kinds)
+              and not (kinds and spec.get('kind')=='category'),'Invalid compound rule')
         check(spec.get('mixed', cfg.get('mixed', 'review')) in ('review', 'keep_valid'), 'Unknown mixed policy')
         check(spec.get('kind', 'number') in ('number', 'category'), 'Unknown metric kind')
         check(dec(spec.get('tolerance', '0')) >= 0, 'Negative tolerance')
@@ -56,10 +64,18 @@ def validate(cfg):
             codes={}
             for key,value in spec['codes'].items():
                 check(codes.setdefault(clean(key),str(value))==str(value), 'Conflicting category codes: '+name)
-            check(not codebook, 'Numeric sentinel in category: '+name)
+            check(not codebook and not spec.get('unit_numeric_tokens'), 'Numeric sentinel in category: '+name)
             check(all(v is not None and str(v) for v in spec['codes'].values()), 'Invalid category')
         else:
-            registry(spec)
+            table = registry(spec)
+            by_unit = {}
+            for unit,codes in spec.get('unit_numeric_tokens',{}).items():
+                key=clean(unit)
+                check(key in table and key not in by_unit,'Unknown or repeated sentinel unit')
+                by_unit[key]=dict(codebook)
+                for code,meaning in codes.items():
+                    check(meaning and meaning!='valid' and by_unit[key].setdefault(dec(code),meaning)==meaning,
+                          'Conflicting unit-specific code: '+name)
         if spec.get('iqr'):
             check(set(spec['iqr']['by']) <= seen, 'Unknown stratum')
     for item in [cfg] + list(cfg['metrics'].values()):
@@ -127,6 +143,13 @@ def verify(out, verbose=True):
         elif cfg['metrics'][r['metric']].get('kind') != 'category':
             factor, offset = dec(r['factor']), dec(r['offset'])
             check(dec(r['value']) - offset == dec(r['parsed']) * factor, 'Unit roundtrip failed')
+        if r['reason']=='documented_compound':
+            x,y = map(dec,load_json(r['parsed']))
+            f,b = dec(r['factor']),dec(r['offset'])
+            if r['state']=='interval':
+                check(x<=y and dec(r['lower'])-b==x*f and dec(r['upper'])-b==y*f,'Interval roundtrip')
+            else:
+                check(y>=0 and dec(r['center'])-b==x*f and dec(r['spread'])==y*f,'Uncertainty roundtrip')
         if r['action'] == 'keep':
             check(r['value'] and r['state']=='valid' and r['group'], 'Bad retained value')
         if r['duplicate_of']:

@@ -2,7 +2,15 @@
 
 把原表、数据字典和工单转换为三份可相互核对的记录。原始单元保留原文和判定理由，按键合并的表保留没有有效点值的组，最终报告直接反读交付文件生成数字。
 
-**适用范围**　从科研附表、汇总统计和转录记录整理可复查的长表。适合排查编码、数值格式、异常、单位、重复和统计口径问题。数据不离开运行机器。仅用 Python 3.9+ 标准库，无在线服务和额外依赖。版本 3.0，2026-12-25。
+**适用范围**　从科研附表、汇总统计和转录记录整理可复查的长表。适合排查编码、数值格式、异常、单位、重复和统计口径问题。数据不离开运行机器。仅用 Python 3.9+ 标准库，无在线服务和额外依赖。版本 4.1，2026-12-25。
+
+**怎样核查一次温度换算**　对于带误差的 300 ± 2 K，只有中心值需要减去 273.15。若工单允许，工具将 26.85 和 2 分列保留，单点值留空。若两个来源报告不同的误差，同组数值进入复核。见[单位规则和示例](references/recipe.md)与[从字典到成品的测试](tests/test_fidelity.py)。新版也支持按来源单位识别特殊码、分别指定原表与字典编码，以及打乱行序后复核保留结果。
+
+## 选择入口
+
+- 已有结构化字典和一张长表。按[字段字典演示](examples/dictionary/README.md)指定真实列名和观测键，直接读取单位系数、阈值与缺失码，先确认哪些指标或规则没有覆盖。
+- 多源或宽表。按下方双表示例编写规则与交付计划，执行一次清洗并反读核对。
+- 需要逐步调试。见下面的单表演示、[配方字段](references/recipe.md)和[报告定义](references/delivery.md)。原始表与交付表应存放在不同目录。
 
 ## 从两张原表得到四份可核对的文件
 
@@ -27,7 +35,7 @@ cat "$W/run/draft.json"
 
 **先看 A03 和 A04。** A03 有 31 和 32 μm 两个候选，成品留空并标为冲突。A04 两个指标均有格子但都为空，仍占一行。A05 的厚度只能写成低于 5 μm，孔隙率从未报告。A06 的孔隙率是真零。单用一个空值标签会丢掉这些差别。
 
-运行记录保存在工作目录。execution.json 记录脚本摘要、Python 版本、输入、进度和产物，facts.json 是成品复算值，draft.json 仅回填绑定的七个数字。交付给用户前，按实际工单补齐最终报告。第二次复算与逐步操作见[分步演示](examples/panels/README.md)。维护者可查看[前一版本](https://github.com/simp1eby/evidence-table-qc/tree/98de5a2be125c486bbc4ea518519e2bdc0c715f9)。
+运行记录保存在工作目录。execution.json 记录脚本摘要、Python 版本、输入、进度和产物，facts.json 是成品复算值，draft.json 仅回填绑定的七个数字。交付给用户前，按实际工单补齐最终报告。第二次复算与逐步操作见[分步演示](examples/panels/README.md)。维护者可查看[第三版](https://github.com/simp1eby/evidence-table-qc/tree/b9e33fcaac0cacaa4d46928b989252c784140311)与[第二版](https://github.com/simp1eby/evidence-table-qc/tree/98de5a2be125c486bbc4ea518519e2bdc0c715f9)。
 
 ## 单表的分步复现
 
@@ -66,6 +74,8 @@ python3 -B -m unittest discover -s tests -v
 python3 -B tests/comparison.py
 python3 -B tests/stress.py
 python3 -B tests/timing.py
+python3 -B tests/dictionary_scale.py
+python3 -B tests/edge_check.py
 ```
 
 脚本不替人判断论文原意。缺少字典或出现冲突时保留证据并明确标注。默认不改写输入表，不用群体均值补空，不把汇总行视为个体样本。简单 XLSX 读原始标量，不计算公式或猜测日期格式。较大的数据集需另做分块和跨块核对。更多测量细节见 [方法与效果](SUBMISSION.md)。
